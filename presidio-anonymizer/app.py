@@ -1,5 +1,3 @@
-"""REST API server for anonymizer."""
-
 import logging
 import os
 from logging.config import fileConfig
@@ -8,8 +6,8 @@ from pathlib import Path
 from flask import Flask, Response, jsonify, request
 from presidio_anonymizer import AnonymizerEngine, DeanonymizeEngine
 from presidio_anonymizer.entities import InvalidParamError, OperatorConfig
-from presidio_anonymizer.operators.genz import GenZ
 from presidio_anonymizer.services.app_entities_convertor import AppEntitiesConvertor
+from presidio_anonymizer.operators.genz import GenZ
 from werkzeug.exceptions import BadRequest, HTTPException
 
 DEFAULT_PORT = "3000"
@@ -40,12 +38,45 @@ class Server:
         self.anonymizer = AnonymizerEngine()
         self.deanonymize = DeanonymizeEngine()
         self.anonymizer.add_anonymizer(GenZ)
+
         self.logger.info(WELCOME_MESSAGE)
 
         @self.app.route("/health")
         def health() -> str:
             """Return basic health probe result."""
             return "Presidio Anonymizer service is up"
+
+        @self.app.route("/genz-preview", methods=["GET"])
+        def genz_preview():
+            """Return example output of the Gen-Z anonymizer."""
+
+            return jsonify({
+                "example": "Call Emily at 577-988-1234",
+                "example output": "Call GOAT at vibe check",
+                "description": "Example output of the genz anonymizer."
+            })
+
+        @self.app.route("/genz", methods=["POST"])
+        def genz():
+            content = request.get_json()
+            if not content:
+                raise BadRequest("Invalid request json")
+
+            text = content.get("text", "")
+            analyzer_results = AppEntitiesConvertor.analyzer_results_from_json(
+                content.get("analyzer_results", [])
+            )
+
+            anonymized = self.anonymizer.anonymize(
+                text=text,
+                analyzer_results=analyzer_results,
+                operators={
+                    "PERSON": OperatorConfig("genz"),
+                    "PHONE_NUMBER": OperatorConfig("genz")
+                },
+            )
+
+            return Response(anonymized.to_json(), mimetype="application/json")
 
         @self.app.route("/anonymize", methods=["POST"])
         def anonymize() -> Response:
@@ -74,6 +105,7 @@ class Server:
             content = request.get_json()
             if not content:
                 raise BadRequest("Invalid request json")
+
             text = content.get("text", "")
             deanonymize_entities = AppEntitiesConvertor.deanonymize_entities_from_json(
                 content
@@ -85,7 +117,8 @@ class Server:
                 text=text, entities=deanonymize_entities, operators=deanonymize_config
             )
             return Response(
-                deanonymized_response.to_json(), mimetype="application/json"
+                deanonymized_response.to_json(),
+                mimetype="application/json",
             )
 
         @self.app.route("/anonymizers", methods=["GET"])
@@ -97,33 +130,6 @@ class Server:
         def deanonymizers():
             """Return a list of supported deanonymizers."""
             return jsonify(self.deanonymize.get_deanonymizers())
-
-        @self.app.route("/genz-preview", methods=["GET"])
-        def genz_preview():
-            
-            return jsonify({
-                "example": "Call Emily at 577-988-1234",
-                "example output": "Call GOAT at vibe check",
-                "description": "Example output of the genz anonymizer."
-            })
-
-        @self.app.route("/genz", methods=["POST"])
-        def genz():
-            content = request.get_json()
-            if not content:
-                raise BadRequest("Invalid request JSON")
-            text = content.get("text", "")
-            analyzer_results = AppEntitiesConvertor.analyzer_results_from_json(
-                content.get("analyzer_results", [])
-            )
-            anonymized = self.anonymizer.anonymize(
-                text=text,
-                analyzer_results=analyzer_results,
-                operators={"PERSON": OperatorConfig("genz"),
-                           "PHONE_NUMBER": OperatorConfig("genz")
-                }
-            )
-            return Response(anonymized.to_json(), mimetype="application/json")
 
         @self.app.errorhandler(InvalidParamError)
         def invalid_param(err):
@@ -142,11 +148,13 @@ class Server:
             return jsonify(error="Internal server error"), 500
 
 
-def create_app(): # noqa
+def create_app():  # noqa
     server = Server()
     return server.app
+
 
 if __name__ == "__main__":
     app = create_app()
     port = int(os.environ.get("PORT", DEFAULT_PORT))
     app.run(host="0.0.0.0", port=port)
+
