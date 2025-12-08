@@ -44,6 +44,16 @@ class Server:
         def health() -> str:
             """Return basic health probe result."""
             return "Presidio Anonymizer service is up"
+    
+        @self.app.route("/genz-preview", methods=["GET"])
+        def genz_preview():
+            """Return example output of the Gen-Z anonymizer."""
+            return jsonify({
+                "example": "Call Emily at 577-988-1234",
+                "example output": "Call GOAT at vibe check",
+                "description": "Example output of the genz anonymizer."
+            })
+
 
         @self.app.route("/anonymize", methods=["POST"])
         def anonymize() -> Response:
