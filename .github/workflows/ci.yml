@@ -134,14 +134,18 @@ jobs:
           python -m venv env
           source env/bin/activate
           python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
 
       - name: Wait for services to be ready
         run: sleep 60
 
-      - name: Run E2E tests
-        working-directory: e2e-tests
-        run: |
-          source env/bin/activate
+      -  name: Run E2E tests
+         working-directory: e2e-tests
+         run: |
+          . env/bin/activate
+          pytest -vv
+
 
       - name: Stop Docker containers
         if: always()

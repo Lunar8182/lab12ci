@@ -34,6 +34,12 @@ def deanonymize(data):
     )
     return response.status_code, response.content
 
+def anonymize_genz(payload):
+    response = requests.post(f"{ANONYMIZER_BASE_URL}/genz", json=payload)
+    return response.status_code, response.content
+
+
+
 def __get_redact_payload(color_fill):
     payload = {}
     if color_fill:
