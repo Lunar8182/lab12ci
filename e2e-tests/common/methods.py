@@ -39,7 +39,9 @@ def anonymize_genz(text, analyzer_results=None):
         "text": text,
         "analyzer_results": analyzer_results or []
     }
-    return requests.post(f"{ANONYMIZER_BASE_URL}/genz", json=payload)
+    response = requests.post(f"{ANONYMIZER_BASE_URL}/genz", json=payload)
+    return response.status_code, response.content
+
 
 def __get_redact_payload(color_fill):
     payload = {}
