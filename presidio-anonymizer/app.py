@@ -7,8 +7,9 @@ from pathlib import Path
 
 from flask import Flask, Response, jsonify, request
 from presidio_anonymizer import AnonymizerEngine, DeanonymizeEngine
-from presidio_anonymizer.entities import InvalidParamError
+from presidio_anonymizer.entities import InvalidParamError, OperatorConfig
 from presidio_anonymizer.services.app_entities_convertor import AppEntitiesConvertor
+from presidio_anonymizer.operators.genz import GenZ
 from werkzeug.exceptions import BadRequest, HTTPException
 
 DEFAULT_PORT = "3000"
@@ -38,6 +39,8 @@ class Server:
         self.logger.info("Starting anonymizer engine")
         self.anonymizer = AnonymizerEngine()
         self.deanonymize = DeanonymizeEngine()
+        self.anonymizer.add_anonymizer(GenZ)
+
         self.logger.info(WELCOME_MESSAGE)
 
         @self.app.route("/health")
@@ -53,6 +56,29 @@ class Server:
                 "example output": "Call GOAT at vibe check",
                 "description": "Example output of the genz anonymizer."
             })
+        
+        @self.app.route("/genz", methods=["POST"])
+        def genz():
+            content = request.get_json()
+            if not content:
+                raise BadRequest("Invalid request json")
+
+            text = content.get("text", "")
+            analyzer_results = AppEntitiesConvertor.analyzer_results_from_json(
+                content.get("analyzer_results")
+            )
+
+            anonymized = self.anonymizer.anonymize(
+                text=text,
+                analyzer_results=analyzer_results,
+                operators= {"PERSON": OperatorConfig("genz"),
+                            "PHONE_NUMBER": OperatorConfig("genz")})
+            
+
+            return Response(anonymized.to_json(), mimetype="application/json")
+
+
+
 
 
         @self.app.route("/anonymize", methods=["POST"])
