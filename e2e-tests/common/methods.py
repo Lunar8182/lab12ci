@@ -20,7 +20,7 @@ def anonymize(data):
     return response.status_code, response.content
 
 
-def anonymizers():
+def genz():
     response = requests.get(
         f"{ANONYMIZER_BASE_URL}/anonymizers", headers=DEFAULT_HEADERS
     )
